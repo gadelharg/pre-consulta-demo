@@ -164,7 +164,7 @@ body[data-tab=med] .phone,body[data-tab=pac] .ficha{display:none}
 <p>Protótipo da primeira consulta: quem vai ser atendido conversa pelo celular, falando ou digitando, e a ficha do médico se preenche ao lado, em tempo real. A paciente e o parceiro respondem cada um o seu formulário: logo no começo, cada um escolhe o seu.</p>
 <div class="seg" role="group" aria-label="Formulário"><button type="button" data-a="form" data-f="fem" id="f-fem" aria-pressed="true">Paciente · feminino</button><button type="button" data-a="form" data-f="masc" id="f-masc" aria-pressed="false">Parceiro · masculino</button></div>
 <div class="caps" id="caps"></div>
-<div class="note">Demonstração com dados fictícios: nada é salvo. Onde a voz ou a IA não estiverem disponíveis, o protótipo segue com digitação e roteiro fixo.</div>
+<div class="note" id="note">Demonstração com dados fictícios: nada é salvo. Onde a voz ou a IA não estiverem disponíveis, o protótipo segue com digitação e roteiro fixo.</div>
 </div>
 </header>
 <nav class="tabs" role="tablist" aria-label="Visão">
@@ -282,11 +282,11 @@ const NONE=/^(nenhum|nenhuma|não|nada)/i;
 const SRC={voz:'falado',texto:'digitado',toque:'toque',calc:'calculado',corrigido:'corrigido'};
 const URG='Pelo que você contou, é importante falar com a clínica agora. Ligue para a clínica ou, se não conseguir, procure um pronto-socorro. Já deixei um aviso para a equipe.';
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-const init=()=>({stage:'welcome',consent:false,qi:-1,msgs:[],f:{},fu:{},pend:null,exams:[],files:0,resumo:null,sentAt:null});
+const init=()=>({stage:'welcome',consent:false,qi:-1,msgs:[],f:{},fu:{},pend:null,exams:[],files:0,resumo:null,sentAt:null,sid:null,errs:[]});
 let ST={form:'fem',tab:'pac',speak:false,fem:init(),masc:init()};
 let FM,Q,F,BL,QOF,S;
 let busy=false,ack=null,fresh=new Set(),dictOn=false,dictStop=false,dictBase='',dictWait=false,dictErr=false;
-const caps={sample:undefined,dict:undefined,tts:undefined,img:false,web:false,api:undefined,apiErr:'',srv:false,types:'image/*'};
+const caps={sample:undefined,dict:undefined,tts:undefined,img:false,web:false,api:undefined,apiErr:'',srv:false,reg:false,types:'image/*'};
 const API=(document.querySelector('meta[name="pre-consulta-api"]')?.content||'').trim().replace(/\/+$/,'');
 const HP=()=>new URLSearchParams(location.hash.slice(1));
 let KEY=HP().get('k')||'';try{if(KEY)sessionStorage.setItem('pc-k',KEY);else KEY=sessionStorage.getItem('pc-k')||''}catch{}
@@ -313,7 +313,7 @@ async function api(path,body){
  const fd=body instanceof FormData;
  const r=await fetch(API+'/'+path,{method:'POST',headers:fd?{'x-demo-code':KEY}:{'content-type':'application/json','x-demo-code':KEY},body:fd?body:JSON.stringify(body||{})});
  const d=await r.json().catch(()=>({}));
- if(!r.ok)throw{code:'api',status:r.status,erro:d.erro||''};
+ if(!r.ok)throw{code:'api',status:r.status,erro:d.erro||'',path};
  return d;
 }
 async function b64img(blob){
@@ -322,8 +322,32 @@ async function b64img(blob){
  const u=new Uint8Array(await out.arrayBuffer());let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
  return{media_type:out.type||'image/jpeg',image:btoa(t)};
 }
-function capErr(e){if(e&&e.code==='api'){if(e.status===401){caps.api=null;caps.img=false;caps.apiErr='código de acesso inválido'}paintCaps();return}const c=e&&e.code;if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){caps.sample=null;caps.img=false}if(c==='images_unavailable')caps.img=false;paintCaps()}
+function capErr(e){logErr(e&&e.code==='api'?'servidor /'+(e.path||''):'ia',e);if(e&&e.code==='api'){if(e.status===401){caps.api=null;caps.img=false;caps.apiErr='código de acesso inválido'}paintCaps();return}const c=e&&e.code;if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){caps.sample=null;caps.img=false}if(c==='images_unavailable')caps.img=false;paintCaps()}
 
+// ---- registro dos testes (só com o servidor que tem banco) ----
+let saveT=null;
+const newId=()=>{try{return crypto.randomUUID()}catch{return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}};
+function logErr(onde,e){
+ if(!S||!S.sid)return;
+ const msg=String(e&&(e.erro||e.code||e.message)||e||'').slice(0,240);
+ S.errs.push({t:new Date().toISOString(),q:(Q[S.qi]&&Q[S.qi].id)||'',onde:String(onde).slice(0,40),status:(e&&e.status)||null,msg});
+ if(S.errs.length>60)S.errs.shift();
+ queueSave();
+}
+function queueSave(){if(!caps.reg||!S||!S.sid)return;clearTimeout(saveT);saveT=setTimeout(()=>flushSave(false),2000)}
+function flushSave(last){
+ clearTimeout(saveT);saveT=null;
+ if(!caps.reg||!S||!S.sid)return;
+ const body=JSON.stringify({id:S.sid,form:ST.form,etapa:S.stage,pergunta:(Q[S.qi]&&Q[S.qi].id)||'',enviado:!!S.sentAt,
+  conversa:S.msgs.map(m=>({w:m.w,t:m.t,s:m.s||'',img:m.img?1:0,alert:m.alert?1:0})),
+  ficha:Object.fromEntries(Object.entries(S.f).map(([k,o])=>[k,{v:o.v,src:o.src,ia:o.ia?1:0}])),
+  exames:S.exams,resumo:S.resumo&&!S.resumo.busy?S.resumo:null,erros:S.errs,disp:navigator.userAgent});
+ fetch(API+'/salvar',{method:'POST',headers:{'content-type':'application/json','x-demo-code':KEY},body,keepalive:!!last&&body.length<60000}).catch(()=>{});
+}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveT)flushSave(true)});
+addEventListener('error',e=>logErr('página',{message:(e.message||'erro')+' @'+(e.lineno||'?')}));
+addEventListener('unhandledrejection',e=>logErr('página',e.reason||'promessa rejeitada'));
+function paintNote(){const n=$('#note');if(n&&caps.reg)n.textContent='Teste com dados fictícios: não use dados reais. Para melhorar o protótipo, as respostas ficam guardadas só para a equipe do projeto e serão apagadas ao fim dos testes. Onde a voz ou a IA não estiverem disponíveis, o protótipo segue com digitação e roteiro fixo.'}
 function paintCaps(){
  const st=(v,on,off)=>v===undefined?['','verificando…']:v?['ok',on]:['off',off];
  const w=caps.web?' (do navegador)':'';
@@ -346,7 +370,7 @@ function bubble(m,i){
  const im=m.img?(u?`<img src="${u}" alt="Foto do exame enviada">`:'<i>[foto do exame]</i> '):'';
  return `<div class="b ${m.w}${m.alert?' alert':''}">${im}${esc(m.t)}${via}</div>`;
 }
-function addMsg(w,t,s,x={}){const m={w,t,s,...x};S.msgs.push(m);const log=$('#log');if(log){log.insertAdjacentHTML('beforeend',bubble(m,S.msgs.length-1));log.scrollTop=log.scrollHeight}}
+function addMsg(w,t,s,x={}){const m={w,t,s,...x};S.msgs.push(m);queueSave();const log=$('#log');if(log){log.insertAdjacentHTML('beforeend',bubble(m,S.msgs.length-1));log.scrollTop=log.scrollHeight}}
 function typing(on,label){const log=$('#log');if(!log)return;log.querySelector('.typing')?.remove();if(on){log.insertAdjacentHTML('beforeend',`<div class="b ia typing" aria-label="Digitando"><i></i><i></i><i></i>${label?' '+esc(label):''}</div>`);log.scrollTop=log.scrollHeight}}
 
 function render(){
@@ -363,7 +387,7 @@ ${ST.picked&&FM.intro?`<p>${esc(FM.intro)}</p>`:''}<p>Vou fazer algumas pergunta
 <div class="box"><b>Sou uma assistente de inteligência artificial.</b>Não dou opinião médica. Tudo o que você contar vai para o seu médico, que lê antes da consulta.</div>
 <label class="ck"><input type="checkbox" id="consent" ${S.consent?'checked':''}><span>Autorizo o uso dos meus dados de saúde para a minha avaliação médica, conforme a LGPD.</span></label>
 <button class="big" type="button" data-a="start" id="go" ${S.consent&&ST.picked?'':'disabled'}>Começar</button>
-<div class="tiny">${ST.picked?'Demonstração · use dados fictícios':'Escolha acima quem vai responder · demonstração com dados fictícios'}</div></div>`;
+<div class="tiny">${ST.picked?(caps.reg?'Teste · use dados fictícios: as respostas ficam guardadas para a equipe do projeto':'Demonstração · use dados fictícios'):'Escolha acima quem vai responder · demonstração com dados fictícios'}</div></div>`;
  }else if(S.stage==='chat'){
   B.innerHTML=`<div class="log" id="log" aria-live="polite">${S.msgs.map(bubble).join('')}</div>
 <div class="cmp"><div class="chips" id="chips"></div>
@@ -521,7 +545,7 @@ async function makeSummary(){
  if(caps.sample||caps.api){try{r=caps.api&&!caps.sample?await api('summary',{form,data:d}):await caps.sample.json(`Você organiza a ficha de pré-consulta ${FM.dpac} para o médico de uma clínica de reprodução humana. Escreva em português, no tom de prontuário. Use só o que está nos dados; não sugira diagnóstico, exames nem conduta.\n\nDados da ficha (JSON):\n${JSON.stringify(d)}\n\nResponda só com JSON: {"resumo":"3 a 4 frases com o essencial do caso","atencao":["até 5 pontos que o médico deve ver primeiro, só fatos relatados"]}`)}catch(e){capErr(e)}}
  if(form!==ST.form){s.resumo=null;return}
  S.resumo=r&&r.resumo?{t:String(r.resumo),a:Array.isArray(r.atencao)?r.atencao.map(String).slice(0,6):[],ia:1}:templ();
- paintFicha();
+ paintFicha();flushSave(true);
 }
 function stopVoice(){if(dictOn){dictStop=false;dictOn=false;dictWait=false;try{const d=caps.dict;Promise.resolve(d?.cancel?d.cancel():d?.stop?.()).catch(()=>{})}catch{}}try{caps.tts?.stop?.()}catch{}}
 function switchForm(k){
@@ -549,14 +573,14 @@ document.addEventListener('click',e=>{
   const d=caps.dict;if(!d||dictWait)return;
   if(!dictOn){
    dictOn=true;dictStop=false;dictErr=false;dictBase=$('#inp').value.trim();
-   const fail=err=>{dictOn=false;const c=String(err&&(err.code||err.message)||err);if(c.includes('not_granted')){caps.dict=null;paintCaps()}paintComposer()};
+   const fail=err=>{dictOn=false;logErr('microfone',err);const c=String(err&&(err.code||err.message)||err);if(c.includes('not_granted')){caps.dict=null;paintCaps()}paintComposer()};
    try{Promise.resolve(d.start()).catch(fail)}catch(err){fail(err)}
    try{caps.tts?.stop?.()}catch{}
    paintComposer();
   }else{dictStop=true;Promise.resolve(d.stop()).catch(()=>{})}
   return;
  }
- if(a==='start'){if(!S.consent||!ST.picked)return;S.stage='chat';S.msgs=[];render();const hi=`Oi! Eu sou a assistente de pré-consulta. Vou perguntar sobre sua saúde, um assunto por vez. ${caps.dict?'Pode responder falando no microfone ou digitando.':'Pode responder digitando ou tocando nas opções.'}`;addMsg('ia',hi);ack=hi;ask(nextQ(-1))}
+ if(a==='start'){if(!S.consent||!ST.picked)return;S.stage='chat';S.msgs=[];S.sid=newId();S.errs=[];render();const hi=`Oi! Eu sou a assistente de pré-consulta. Vou perguntar sobre sua saúde, um assunto por vez. ${caps.dict?'Pode responder falando no microfone ou digitando.':'Pode responder digitando ou tocando nas opções.'}`;addMsg('ia',hi);ack=hi;ask(nextQ(-1))}
  else if(a==='send'){if(dictOn)return;const i=$('#inp');const v=i.value;i.value='';answer(v,'texto')}
  else if(a==='chip')answer(b.dataset.v,'toque');
  else if(a==='ex'){const q=Q[S.qi];if(q&&q.ex)answer(q.ex,'texto')}
@@ -565,8 +589,8 @@ document.addEventListener('click',e=>{
  else if(a==='sampleexam'){sampleExam().then(bl=>handleExam(bl,'Exame de exemplo'))}
  else if(a==='skipexam'){addMsg('pac',S.files?'Seguir':'Não tenho agora','toque');ask(nextQ(S.qi))}
  else if(a==='fix'){const k=b.dataset.k,el=$('#rv-'+k);if(!el)return;el.innerHTML=`<input id="fx-${k}" value="${esc(g(k))}" aria-label="Corrigir resposta">`;b.textContent='Salvar';b.dataset.a='save';$('#fx-'+k).focus()}
- else if(a==='save'){const k=b.dataset.k,i=$('#fx-'+k);if(i&&i.value.trim()){setF(k,i.value,'corrigido');if(k==='nascimento'){const n=age(g('nascimento'));if(n)setF('idade',n+' anos','calc')}}paintReview();paintFicha()}
- else if(a==='enviar'){S.stage='done';S.sentAt=Date.now();render();makeSummary()}
+ else if(a==='save'){const k=b.dataset.k,i=$('#fx-'+k);if(i&&i.value.trim()){setF(k,i.value,'corrigido');if(k==='nascimento'){const n=age(g('nascimento'));if(n)setF('idade',n+' anos','calc')}queueSave()}paintReview();paintFicha()}
+ else if(a==='enviar'){S.stage='done';S.sentAt=Date.now();render();flushSave(true);makeSummary()}
  else if(a==='verficha'){if(matchMedia('(max-width:979px)').matches){ST.tab='med';render();scrollTo({top:0})}else{const f=$('#ficha');f.scrollIntoView({behavior:'smooth'});f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
  else if(a==='tab'){ST.tab=b.dataset.t;render()}
  else if(a==='form'){ST.tab='pac';pick(b.dataset.f);scrollTo({top:0})}
@@ -579,7 +603,7 @@ function wireDict(d){
  d.onPartial(({text})=>{if(dictOn){const i=$('#inp');if(i)i.value=(dictBase+' '+text).trim()}});
  d.onFinal(({text})=>{if(dictOn){dictBase=(dictBase+' '+text).trim();const i=$('#inp');if(i)i.value=dictBase}});
  d.onState(({state,reason})=>{
-  if(reason==='not_granted'){caps.dict=null;paintCaps()}
+  if(reason==='not_granted'){caps.dict=null;paintCaps();logErr('microfone',{code:'sem permissão'})}
   if(state==='transcribing'){dictWait=true;paintComposer();return}
   if(state!=='idle')return;
   dictWait=false;
@@ -648,7 +672,7 @@ function loadCaps(){
   if(!API){caps.api=null;web();paintCaps();paintComposer();return}
   paintCaps();
   api('status',{}).then(s=>{
-   caps.api=s.ia?true:null;caps.img=!!s.ia;caps.types='image/jpeg,image/png,image/webp';if(!s.ia)caps.apiErr='servidor sem chave de IA';
+   caps.api=s.ia?true:null;caps.img=!!s.ia;caps.reg=!!s.registro;paintNote();if(S&&S.stage==='welcome')render();caps.types='image/jpeg,image/png,image/webp';if(!s.ia)caps.apiErr='servidor sem chave de IA';
    const sd=s.transcricao?serverDict():null;if(sd){caps.dict=sd;caps.srv=true;wireDict(sd)}else web();
   }).catch(e=>{caps.api=null;caps.apiErr=e&&e.status===401?'código de acesso inválido':'servidor indisponível';web()})
    .finally(()=>{paintCaps();paintComposer()});

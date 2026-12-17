@@ -87,6 +87,13 @@ button:disabled{opacity:.45;cursor:default}
 .big{width:100%;min-height:50px;border-radius:99px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:16.5px;margin-top:6px}
 .big.alt{background:transparent;border:1.5px solid var(--chip);color:var(--chip)}
 .tiny{font-size:12.5px;color:var(--mut);text-align:center;margin-top:12px}
+.who-l{font-weight:700;font-size:15.5px;margin:18px 0 8px}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.who button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:10px 30px 10px 14px;font:inherit;font-weight:700;font-size:16px;line-height:1.25}
+.who button small{font-weight:500;font-size:13px;color:var(--mut)}
+.who button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.who button[aria-pressed=true]::after{content:'✓';position:absolute;right:12px;top:10px;color:var(--acc2);font-weight:800}
+.who button{position:relative}
 .rvg h3{font-family:Figtree,sans-serif;font-size:13px;font-weight:700;color:var(--mut);margin:18px 0 4px}
 .rv{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
 .rv small{display:block;font-size:12.5px;color:var(--mut)}
@@ -154,7 +161,7 @@ body[data-tab=med] .phone,body[data-tab=pac] .ficha{display:none}
 <div class="wrap">
 <claude-header><button class="ghost" data-a="restart" type="button">Recomeçar a demonstração</button></claude-header>
 <h1>Pré-consulta por voz</h1>
-<p>Protótipo da primeira consulta: quem vai ser atendido conversa pelo celular, falando ou digitando, e a ficha do médico se preenche ao lado, em tempo real. A paciente e o parceiro recebem cada um o seu link.</p>
+<p>Protótipo da primeira consulta: quem vai ser atendido conversa pelo celular, falando ou digitando, e a ficha do médico se preenche ao lado, em tempo real. A paciente e o parceiro respondem cada um o seu formulário: logo no começo, cada um escolhe o seu.</p>
 <div class="seg" role="group" aria-label="Formulário"><button type="button" data-a="form" data-f="fem" id="f-fem" aria-pressed="true">Paciente · feminino</button><button type="button" data-a="form" data-f="masc" id="f-masc" aria-pressed="false">Parceiro · masculino</button></div>
 <div class="caps" id="caps"></div>
 <div class="note">Demonstração com dados fictícios: nada é salvo. Onde a voz ou a IA não estiverem disponíveis, o protótipo segue com digitação e roteiro fixo.</div>
@@ -189,7 +196,7 @@ const DUV='Por último: ficou alguma pergunta que você não entendeu, ou algo q
 const EXQ='Pode mandar uma foto que eu passo os resultados para o médico.';
 const FORMS={
 fem:{pac:'a paciente',dpac:'da paciente',apac:'à paciente',por:'pela paciente',ficha:'paciente (formulário feminino)',hash:'paciente',
-intro:'',exname:'Ana Paula Souza',
+intro:'Este é o formulário da paciente: perguntas sobre a sua saúde e o seu histórico.',exname:'Ana Paula Souza',
 exam:{sub:'Material: soro',data:'12/09/2026',rows:[['Hormônio Anti-Mülleriano (AMH)','1,82 ng/mL'],['FSH (3º dia do ciclo)','7,4 mUI/mL'],['Estradiol','41 pg/mL'],['Prolactina','14,2 ng/mL'],['TSH','2,10 µUI/mL'],['25-OH Vitamina D','27 ng/mL']]},
 tags:()=>[g('idade'),g('motivo'),g('tentando')&&('tentando: '+g('tentando').toLowerCase())],
 Q:[
@@ -350,11 +357,13 @@ function render(){
  const B=$('#body');
  if(S.stage==='welcome'){
   B.innerHTML=`<div class="pane"><h2>Olá! Vamos preparar sua primeira consulta.</h2>
-${FM.intro?`<p>${esc(FM.intro)}</p>`:''}<p>Vou fazer algumas perguntas sobre sua saúde, um assunto por vez. Você pode responder falando ou digitando, e corrigir tudo antes de enviar.</p>
+<p class="who-l" id="who-l">Quem vai responder?</p>
+<div class="who" role="group" aria-labelledby="who-l"><button type="button" data-a="who" data-f="fem" aria-pressed="${!!ST.picked&&ST.form==='fem'}">Sou a paciente<small>Formulário feminino</small></button><button type="button" data-a="who" data-f="masc" aria-pressed="${!!ST.picked&&ST.form==='masc'}">Sou o parceiro<small>Formulário masculino</small></button></div>
+${ST.picked&&FM.intro?`<p>${esc(FM.intro)}</p>`:''}<p>Vou fazer algumas perguntas sobre sua saúde, um assunto por vez. Você pode responder falando ou digitando, e corrigir tudo antes de enviar.</p>
 <div class="box"><b>Sou uma assistente de inteligência artificial.</b>Não dou opinião médica. Tudo o que você contar vai para o seu médico, que lê antes da consulta.</div>
 <label class="ck"><input type="checkbox" id="consent" ${S.consent?'checked':''}><span>Autorizo o uso dos meus dados de saúde para a minha avaliação médica, conforme a LGPD.</span></label>
-<button class="big" type="button" data-a="start" id="go" ${S.consent?'':'disabled'}>Começar</button>
-<div class="tiny">Demonstração · use dados fictícios</div></div>`;
+<button class="big" type="button" data-a="start" id="go" ${S.consent&&ST.picked?'':'disabled'}>Começar</button>
+<div class="tiny">${ST.picked?'Demonstração · use dados fictícios':'Escolha acima quem vai responder · demonstração com dados fictícios'}</div></div>`;
  }else if(S.stage==='chat'){
   B.innerHTML=`<div class="log" id="log" aria-live="polite">${S.msgs.map(bubble).join('')}</div>
 <div class="cmp"><div class="chips" id="chips"></div>
@@ -519,9 +528,17 @@ function switchForm(k){
  if(!FORMS[k])return;if(k===ST.form){render();return}
  stopVoice();busy=false;ack=null;useForm(k);render();
 }
+function pick(k){
+ if(!FORMS[k])return;ST.picked=true;
+ try{history.replaceState(null,'','#'+FORMS[k].hash+(KEY?'&k='+encodeURIComponent(KEY):''))}catch{}
+ const c=S.stage==='welcome'&&S.consent;
+ if(k!==ST.form){stopVoice();busy=false;ack=null;useForm(k)}
+ if(c&&S.stage==='welcome')S.consent=true;
+ render();
+}
 
 document.addEventListener('change',e=>{
- if(e.target.id==='consent'){S.consent=e.target.checked;$('#go').disabled=!S.consent}
+ if(e.target.id==='consent'){S.consent=e.target.checked;$('#go').disabled=!(S.consent&&ST.picked)}
  if(e.target.id==='file'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)handleExam(f,'Foto do exame')}
 });
 document.addEventListener('keydown',e=>{if(e.target.id==='inp'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=e.target.value;e.target.value='';answer(v,'texto')}});
@@ -539,7 +556,7 @@ document.addEventListener('click',e=>{
   }else{dictStop=true;Promise.resolve(d.stop()).catch(()=>{})}
   return;
  }
- if(a==='start'){if(!S.consent)return;S.stage='chat';S.msgs=[];render();const hi=`Oi! Eu sou a assistente de pré-consulta. Vou perguntar sobre sua saúde, um assunto por vez. ${caps.dict?'Pode responder falando no microfone ou digitando.':'Pode responder digitando ou tocando nas opções.'}`;addMsg('ia',hi);ack=hi;ask(nextQ(-1))}
+ if(a==='start'){if(!S.consent||!ST.picked)return;S.stage='chat';S.msgs=[];render();const hi=`Oi! Eu sou a assistente de pré-consulta. Vou perguntar sobre sua saúde, um assunto por vez. ${caps.dict?'Pode responder falando no microfone ou digitando.':'Pode responder digitando ou tocando nas opções.'}`;addMsg('ia',hi);ack=hi;ask(nextQ(-1))}
  else if(a==='send'){if(dictOn)return;const i=$('#inp');const v=i.value;i.value='';answer(v,'texto')}
  else if(a==='chip')answer(b.dataset.v,'toque');
  else if(a==='ex'){const q=Q[S.qi];if(q&&q.ex)answer(q.ex,'texto')}
@@ -552,10 +569,11 @@ document.addEventListener('click',e=>{
  else if(a==='enviar'){S.stage='done';S.sentAt=Date.now();render();makeSummary()}
  else if(a==='verficha'){if(matchMedia('(max-width:979px)').matches){ST.tab='med';render();scrollTo({top:0})}else{const f=$('#ficha');f.scrollIntoView({behavior:'smooth'});f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
  else if(a==='tab'){ST.tab=b.dataset.t;render()}
- else if(a==='form'){ST.tab='pac';switchForm(b.dataset.f);scrollTo({top:0})}
+ else if(a==='form'){ST.tab='pac';pick(b.dataset.f);scrollTo({top:0})}
+ else if(a==='who'){pick(b.dataset.f)}
  else if(a==='restart'){stopVoice();busy=false;ack=null;imgs.clear();ST.fem=init();ST.masc=init();ST.tab='pac';useForm(ST.form);render();scrollTo({top:0})}
 });
-addEventListener('hashchange',()=>{const k=hashForm();if(k&&k!==ST.form)switchForm(k)});
+addEventListener('hashchange',()=>{const k=hashForm();if(k){ST.picked=true;if(k!==ST.form)switchForm(k);else render()}});
 
 function wireDict(d){
  d.onPartial(({text})=>{if(dictOn){const i=$('#inp');if(i)i.value=(dictBase+' '+text).trim()}});
@@ -644,7 +662,7 @@ function start(data){
  if(data&&data.fem&&data.masc)ST=Object.assign(ST,data);
  else if(data&&data.stage)ST.fem=Object.assign(init(),data);
  for(const k of ['fem','masc']){const s=ST[k]=Object.assign(init(),ST[k]);if(s.resumo&&s.resumo.busy)s.resumo=null}
- const hk=hashForm();
+ const hk=hashForm();if(hk)ST.picked=true;
  useForm(hk||ST.form);
  for(const k of ['fem','masc'])if(ST[k].stage==='done'&&!ST[k].resumo){const f=ST.form;useForm(k);S.resumo=templ();useForm(f)}
  render();paintCaps();loadCaps();

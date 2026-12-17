@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pre-consulta-api" content="">
+<title>Pré-consulta por voz — protótipo</title>
+<meta name="claude:search" content="Protótipo interativo de anamnese pré-consulta por conversa: a paciente ou o parceiro, cada um no seu formulário (feminino e masculino), responde perguntas de saúde falando ou digitando num chat de celular, envia foto de exames e revisa tudo antes de enviar. Fora do Claude, a IA e a transcrição da voz podem rodar num servidor próprio. Ao lado, a ficha do médico se preenche em tempo real e ganha um resumo no fim. Parece um app de mensagens ao lado de um prontuário; também chamado de formulário conversacional ou triagem por chatbot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f8efe9,#0e1a18);--card:light-dark(#fffdfb,#152421);--ink:light-dark(#15201e,#ecf1ee);--mut:light-dark(#5b6764,#9fb0ab);
+--line:light-dark(#eadbd2,#263835);--deep:#0f3d37;--deep2:#0a2b27;--blush:light-dark(#f4ddd3,#2a2523);--acc:#ff6a3d;--acc2:light-dark(#d9461c,#ff8a63);
+--accs:light-dark(#ffe6dc,#3a2219);--pac:light-dark(#0f3d37,#1d6a5f);--ia:light-dark(#ffffff,#1c2e2a);--chat:light-dark(#f3ebe5,#101e1b);--chip:light-dark(#0f3d37,#8fd8c8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Familjen Grotesk',Figtree,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{background:var(--deep);color:#f6efe8;padding:18px 20px 116px}
+.wrap{max-width:1240px;margin:0 auto}
+claude-header,.hrow{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:40px;--claude-color:#f6efe8;--claude-background:transparent}
+.ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:8px 16px;min-height:40px;font-size:14px;font-weight:600;color:#f6efe8}
+.ghost:hover{background:rgba(255,255,255,.16)}
+.top h1{font-size:clamp(34px,5vw,52px);font-weight:600;letter-spacing:-.01em;margin-top:8px}
+.top p{margin:12px 0 0;max-width:64ch;color:#cfe1dc;font-size:17px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:26px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);margin-top:16px}
+.seg button{min-height:40px;border:0;border-radius:99px;padding:6px 16px;background:transparent;color:#f6efe8;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:#f6efe8;color:var(--deep)}
+.caps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.cap{font-size:13px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#e9f2ef}
+.cap::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#c9d6d2}
+.cap.ok::before{background:#7ee0a8}.cap.off::before{background:#f0b49e}
+.note{font-size:13px;color:#a9c4bd;margin-top:10px;max-width:80ch}
+.tabs{display:none}
+.stage{max-width:1240px;margin:-92px auto 56px;padding:0 20px;display:grid;grid-template-columns:410px minmax(0,1fr);gap:32px;align-items:start}
+.phone{position:sticky;top:16px;height:min(820px,calc(100dvh - 32px));min-height:560px;background:var(--deep2);border-radius:46px;padding:10px;box-shadow:0 34px 70px -26px rgba(10,43,39,.6)}
+.scr{height:100%;border-radius:36px;overflow:hidden;background:var(--chat);display:flex;flex-direction:column}
+.ph{background:var(--card);display:flex;align-items:center;gap:10px;padding:16px 12px 8px 16px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--deep);display:grid;place-items:center;flex:none}
+.ph .nm{font-weight:600;font-size:15px;line-height:1.2}
+.ph .st{font-size:12.5px;color:var(--mut)}
+.ph .sp{margin-left:auto}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;flex:none}
+.icon[aria-pressed=true]{background:var(--accs);color:var(--acc2)}
+.prog{padding:2px 16px 12px;background:var(--card);font-size:12.5px;color:var(--mut);border-bottom:1px solid var(--line)}
+.prog .pl{display:flex;justify-content:space-between;gap:8px}
+.bar{height:5px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .5s}
+.body{flex:1;display:flex;flex-direction:column;min-height:0}
+.log{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.b{max-width:86%;padding:9px 13px;border-radius:18px;font-size:15.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;animation:pop .25s ease-out}
+.b.ia{background:var(--ia);align-self:flex-start;border-bottom-left-radius:6px;box-shadow:0 1px 0 var(--line)}
+.b.pac{background:var(--pac);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.b .via{display:block;font-size:11.5px;opacity:.72;margin-top:2px;text-align:right}
+.b.alert{background:var(--accs);border:1.5px solid var(--acc)}
+.b img{display:block;width:170px;border-radius:10px;margin:2px 0 6px;background:#fff}
+.typing{display:flex;gap:5px;align-items:center;color:var(--mut);font-size:13.5px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:dot 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.cmp{background:var(--card);border-top:1px solid var(--line);padding:10px 10px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips:not(:empty){margin-bottom:9px}
+.chip{min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--chip);color:var(--chip);background:transparent;font-size:15px;font-weight:600}
+.chip:hover{background:var(--blush)}
+.chip.fill{background:var(--deep);border-color:var(--deep);color:#fff}
+.row{display:flex;gap:8px;align-items:flex-end}
+.row textarea{flex:1;resize:none;font:inherit;font-size:16px;line-height:1.35;border:1.5px solid var(--line);border-radius:22px;padding:10px 14px;background:var(--bg);color:var(--ink);height:44px;max-height:120px}
+.send,.mic{width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;flex:none;color:#fff}
+.send{background:var(--pac)}
+.mic{background:var(--acc)}
+.mic.on{animation:pulse 1.1s infinite}
+button:disabled{opacity:.45;cursor:default}
+.hint{font-size:12.5px;color:var(--mut);margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px}
+.lnk{background:none;border:0;color:var(--acc2);font-weight:600;font-size:13.5px;padding:6px 2px;min-height:32px}
+.pane{flex:1;overflow-y:auto;padding:24px 20px}
+.pane h2{font-size:30px;font-weight:600;margin-bottom:10px}
+.pane p{margin:0 0 12px;font-size:15.5px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:14.5px;margin:14px 0}
+.box b{display:block;margin-bottom:2px}
+.ck{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;margin:16px 0;cursor:pointer}
+.ck input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--deep)}
+.big{width:100%;min-height:50px;border-radius:99px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:16.5px;margin-top:6px}
+.big.alt{background:transparent;border:1.5px solid var(--chip);color:var(--chip)}
+.tiny{font-size:12.5px;color:var(--mut);text-align:center;margin-top:12px}
+.rvg h3{font-family:Figtree,sans-serif;font-size:13px;font-weight:700;color:var(--mut);margin:18px 0 4px}
+.rv{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.rv small{display:block;font-size:12.5px;color:var(--mut)}
+.rv .val{font-size:15px}
+.rv input{width:100%;font:inherit;font-size:16px;border:1.5px solid var(--acc);border-radius:10px;padding:6px 10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.done{display:grid;place-items:center;text-align:center;align-content:center;gap:4px}
+.done .ok{width:76px;height:76px;border-radius:50%;background:var(--deep);display:grid;place-items:center;margin:0 auto 14px}
+.ficha{background:var(--card);border-radius:26px;border:1px solid var(--line);padding:28px clamp(18px,3vw,38px) 38px;box-shadow:0 24px 60px -34px rgba(15,61,55,.4);scroll-margin-top:16px}
+.ficha.flash{animation:ring 1.4s ease-out}
+.fh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid var(--ink);padding-bottom:18px}
+.fh>div:first-child{flex:1 1 300px}
+.fh .lb{font-size:13px;color:var(--mut);font-weight:600}
+.fh h2{font-size:clamp(28px,3.4vw,40px);font-weight:600;margin-top:4px}
+.fh h2.wait{color:var(--mut)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:13.5px;padding:4px 11px;border-radius:99px;background:var(--blush)}
+.meter{text-align:right}
+.meter .n{font-family:'Familjen Grotesk',sans-serif;font-size:46px;font-weight:600;line-height:1}
+.meter .n small{font-size:20px;color:var(--mut)}
+.meter .s{font-size:13px;color:var(--mut)}
+.stamp{display:inline-block;margin-top:8px;font-size:12px;border:1.5px solid var(--acc2);color:var(--acc2);padding:4px 9px;border-radius:8px;font-weight:700}
+.sum{background:var(--blush);border-radius:18px;padding:18px 20px;margin:22px 0 6px}
+.sum h3{font-size:19px;font-weight:600;margin-bottom:8px}
+.sum p{margin:0;font-size:16px}
+.sum ul{margin:10px 0 0;padding-left:20px}
+.sum .muted{color:var(--mut)}
+.sum .by{font-size:12.5px;color:var(--mut);margin-top:10px}
+.alertbox{border-left:4px solid var(--acc);background:var(--accs);padding:10px 14px;border-radius:8px;margin-top:14px;font-size:15px}
+.duv{border:1.5px dashed var(--acc2);border-radius:14px;padding:12px 16px;margin-top:14px}
+.duv b{color:var(--acc2);font-size:13.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 32px;margin-top:6px}
+.sec h3{font-family:Figtree,sans-serif;font-size:13px;font-weight:700;color:var(--mut);margin:20px 0 4px}
+.fl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px;padding:7px 4px;border-bottom:1px solid var(--line);font-size:15px;border-radius:6px}
+.fl .k{color:var(--mut);font-size:14px}
+.fl .v.e{color:var(--mut);opacity:.55}
+.src{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--mut);margin-left:6px;vertical-align:1px;white-space:nowrap}
+.fl.new{animation:flash 1.8s ease-out}
+.ex{width:100%;border-collapse:collapse;font-size:15px;margin-top:4px}
+.ex th{text-align:left;font-size:12.5px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:6px 4px}
+.ex td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.ex td.n{font-weight:700;white-space:nowrap}
+.emp{color:var(--mut);opacity:.7;font-size:14.5px;padding:7px 4px}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,106,61,.55)}100%{box-shadow:0 0 0 14px rgba(255,106,61,0)}}
+@keyframes flash{0%{background:var(--accs)}100%{background:transparent}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,106,61,.6)}100%{box-shadow:0 0 0 18px rgba(255,106,61,0)}}
+@media(max-width:979px){
+.top{padding-bottom:16px;padding-top:12px}
+.top h1{font-size:34px}.top p{font-size:15px;margin-top:8px}.note{display:none}.caps{margin-top:12px;gap:6px}.cap{font-size:12.5px;padding:4px 10px}
+.tabs{display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--deep);padding:8px 20px 12px}
+.tabs button{flex:1;min-height:44px;border-radius:99px;border:1.5px solid rgba(255,255,255,.25);background:transparent;color:#f6efe8;font-weight:600;font-size:15px}
+.tabs button[aria-selected=true]{background:#f6efe8;color:var(--deep);border-color:#f6efe8}
+.stage{grid-template-columns:minmax(0,1fr);margin-top:16px;max-width:560px}
+.phone{position:relative;top:0;height:calc(100dvh - 92px);border-radius:34px;padding:8px}
+.scr{border-radius:27px}
+body[data-tab=med] .phone,body[data-tab=pac] .ficha{display:none}
+}
+@media(max-width:480px){.stage{padding:0 8px}.phone{background:none;box-shadow:none;padding:0;border-radius:0}.scr{border-radius:22px;border:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-tab="pac">
+<header class="top">
+<div class="wrap">
+<claude-header><button class="ghost" data-a="restart" type="button">Recomeçar a demonstração</button></claude-header>
+<h1>Pré-consulta por voz</h1>
+<p>Protótipo da primeira consulta: quem vai ser atendido conversa pelo celular, falando ou digitando, e a ficha do médico se preenche ao lado, em tempo real. A paciente e o parceiro recebem cada um o seu link.</p>
+<div class="seg" role="group" aria-label="Formulário"><button type="button" data-a="form" data-f="fem" id="f-fem" aria-pressed="true">Paciente · feminino</button><button type="button" data-a="form" data-f="masc" id="f-masc" aria-pressed="false">Parceiro · masculino</button></div>
+<div class="caps" id="caps"></div>
+<div class="note">Demonstração com dados fictícios: nada é salvo. Onde a voz ou a IA não estiverem disponíveis, o protótipo segue com digitação e roteiro fixo.</div>
+</div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Visão">
+<button type="button" role="tab" data-a="tab" data-t="pac" id="tab-pac" aria-selected="true">Conversa</button>
+<button type="button" role="tab" data-a="tab" data-t="med" id="tab-med" aria-selected="false">Ficha do médico</button>
+</nav>
+<main class="stage">
+<section class="phone" aria-label="Celular de quem responde">
+<div class="scr">
+<div class="ph">
+<div class="av"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21c0-6 0-9-5-12 5 0 7 2 7 5 1-4 3-7 8-7-4 3-6 6-6 14" stroke="#ffb39b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div><div class="nm">Assistente de pré-consulta</div><div class="st">Assistente de IA · o médico lê tudo</div></div>
+<button class="icon sp" type="button" data-a="speak" id="spk" aria-pressed="false" aria-label="Ouvir as perguntas em voz alta" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+</div>
+<div class="prog"><div class="pl"><span id="pb">Boas-vindas</span><span id="pn"></span></div><div class="bar"><i id="pi"></i></div></div>
+<div class="body" id="body"></div>
+</div>
+</section>
+<section class="ficha" id="ficha" aria-label="Ficha do médico" aria-live="polite"></section>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SC=['Pouco','Moderadamente','Muito','Extremamente'];
+const g=k=>S.f[k]?.v;
+const DUV='Por último: ficou alguma pergunta que você não entendeu, ou algo que queira contar ao médico e eu não perguntei?';
+const EXQ='Pode mandar uma foto que eu passo os resultados para o médico.';
+const FORMS={
+fem:{pac:'a paciente',dpac:'da paciente',apac:'à paciente',por:'pela paciente',ficha:'paciente (formulário feminino)',hash:'paciente',
+intro:'',exname:'Ana Paula Souza',
+exam:{sub:'Material: soro',data:'12/09/2026',rows:[['Hormônio Anti-Mülleriano (AMH)','1,82 ng/mL'],['FSH (3º dia do ciclo)','7,4 mUI/mL'],['Estradiol','41 pg/mL'],['Prolactina','14,2 ng/mL'],['TSH','2,10 µUI/mL'],['25-OH Vitamina D','27 ng/mL']]},
+tags:()=>[g('idade'),g('motivo'),g('tentando')&&('tentando: '+g('tentando').toLowerCase())],
+Q:[
+{id:'nome',b:'Identificação',ask:'Para começar, qual é o seu nome completo?',set:'nome',ex:'Ana Paula Souza'},
+{id:'nasc',b:'Identificação',ask:'Qual a sua data de nascimento?',ai:{nascimento:'data no formato DD/MM/AAAA'},ex:'Nasci em 12 de março de 1988',fb:'date'},
+{id:'motivo',b:'Motivo da consulta',ask:'Qual o principal motivo da sua consulta?',chips:['Tratamento de infertilidade','Abortos de repetição','Endometriose','Congelamento de óvulos','Gravidez solo','Gravidez homoafetiva','Consulta ginecológica','Pré-natal','Outro motivo'],set:'motivo'},
+{id:'tent',b:'Motivo da consulta',when:()=>!['Congelamento de óvulos','Consulta ginecológica','Pré-natal'].includes(g('motivo')),ask:'Há quanto tempo você está tentando engravidar?',chips:['Ainda não comecei','Até 6 meses','De 6 meses a 1 ano','Mais de 1 ano','Mais de 2 anos'],set:'tentando'},
+{id:'parc',b:'Motivo da consulta',when:()=>!['Gravidez solo','Congelamento de óvulos'].includes(g('motivo')),ask:'Qual o nome e a idade do(a) seu(sua) parceiro(a)? Ele(a) recebe um link próprio para responder a parte dele(a).',ai:{parceiro:'nome e idade, por exemplo "Carlos, 38 anos"'},ex:'Carlos, ele tem 38 anos'},
+{id:'ciclo',b:'Ciclo menstrual',ask:'Seus ciclos menstruais são regulares?',chips:['Sim','Não','Não sei'],set:'ciclo_regular'},
+{id:'cdet',b:'Ciclo menstrual',when:()=>g('ciclo_regular')==='Não',ask:'Me conta como eles são: de quanto em quanto tempo a menstruação vem, e quantos dias dura?',ai:{ciclo_detalhe:'intervalo entre ciclos e duração, por exemplo "a cada 40 a 50 dias, dura 5 dias"'},ex:'Vem a cada 40 dias mais ou menos, às vezes 50, e dura uns 5 dias'},
+{id:'dum',b:'Ciclo menstrual',ask:'Qual foi o primeiro dia da sua última menstruação? Pode ser aproximado.',ai:{dum:'data DD/MM/AAAA, ou um texto curto se for aproximada'},ex:'Foi no dia 2 de dezembro',fb:'date'},
+{id:'col',b:'Ciclo menstrual',ask:'Você sente cólica menstrual?',chips:['Não','Fraca','Média','Forte'],set:'colica'},
+{id:'engr',b:'Gestações',ask:'Você já engravidou alguma vez?',chips:['Sim','Não'],set:'engravidou'},
+{id:'gest',b:'Gestações',when:()=>g('engravidou')==='Sim',ask:'Me conta sobre essas gestações: quantas foram, se teve filhos ou perdas, e com quantas semanas.',ai:{gestacoes:'número total de gestações',abortos:'quantos e com quantas semanas, ou "nenhum"',filhos:'quantos, idade e sexo, ou "nenhum"'},ex:'Engravidei duas vezes e perdi as duas, uma com 8 semanas e outra com 10. Não tenho filhos.'},
+{id:'trat',b:'Tratamentos anteriores',ask:'Você já fez algum tratamento para engravidar, como indução da ovulação, inseminação ou fertilização in vitro?',chips:['Sim','Não'],set:'fez_tratamento'},
+{id:'tdet',b:'Tratamentos anteriores',when:()=>g('fez_tratamento')==='Sim',ask:'Pode me contar como foi? Quais tratamentos, quando, quantos ciclos e quantos óvulos. Se lembrar das medicações, melhor ainda.',ai:{tratamentos:'lista curta: tipo, ano, ciclos e número de óvulos de cada um',medic_trat:'medicações citadas, ou "não lembra"'},ex:'Fiz duas FIVs em 2024. Na primeira saíram 8 óvulos e na segunda 5, e não deu certo. Usei Gonal, o resto não lembro.'},
+{id:'meds',b:'Saúde e hábitos',ask:'Hoje você toma alguma medicação, vitamina ou ácido fólico? E tem alguma alergia?',ai:{medicacoes:'medicações e suplementos em uso, ou "nenhuma"',acido_folico:'"Sim" ou "Não"',alergias:'alergias, ou "nenhuma"'},ex:'Tomo ácido fólico e vitamina D. Sou alérgica a dipirona.'},
+{id:'hab',b:'Saúde e hábitos',ask:'Sobre hábitos: você fuma, bebe álcool ou faz exercício? Pode responder tudo de uma vez.',ai:{tabagismo:'"Não" ou quantos cigarros por dia',alcool:'"Não" ou quantas vezes por semana',exercicio:'"Não" ou tipo e vezes por semana'},ex:'Não fumo. Bebo vinho uma vez por semana e faço pilates duas vezes.'},
+{id:'fam',b:'Saúde e hábitos',ask:'Na sua família, alguém teve infertilidade, abortos de repetição, trombose, câncer de mama ou doença genética?',ai:{familia:'quem teve o quê, ou "nada relatado"'},ex:'Minha mãe teve trombose depois dos 50. Que eu saiba, só isso.'},
+{id:'ans',b:'Bem-estar',ask:'Você se considera uma pessoa ansiosa?',chips:SC,set:'ansiedade'},
+{id:'imp',b:'Bem-estar',ask:'O motivo da consulta tem afetado sua vida emocional, do casal ou o trabalho?',chips:SC,set:'impacto'},
+{id:'apoio',b:'Bem-estar',ask:'A clínica tem psicóloga e nutricionista que acompanham pacientes em tratamento. Quer que alguém da equipe entre em contato?',chips:['Psicologia','Nutrição','As duas','Não, obrigada'],set:'encaminhamento'},
+{id:'exam',b:'Exames',ask:'Você tem exames dos últimos 12 meses? '+EXQ,exam:1},
+{id:'duv',b:'Para a consulta',ask:DUV,ai:{duvidas:'dúvidas e observações da paciente, ou "nenhuma"'},ex:'Queria saber se o meu AMH está bom. E se o meu marido também precisa fazer exames.'}
+],
+F:[
+['Identificação','nome','Nome'],['Identificação','idade','Idade'],['Identificação','nascimento','Nascimento'],
+['Motivo da consulta','motivo','Motivo'],['Motivo da consulta','tentando','Tentando há'],['Motivo da consulta','parceiro','Parceiro(a)'],
+['Ciclo menstrual','ciclo_regular','Ciclos regulares'],['Ciclo menstrual','ciclo_detalhe','Como são'],['Ciclo menstrual','dum','Última menstruação'],['Ciclo menstrual','colica','Cólica'],
+['Gestações','engravidou','Já engravidou'],['Gestações','gestacoes','Gestações'],['Gestações','abortos','Abortos'],['Gestações','filhos','Filhos'],
+['Tratamentos anteriores','fez_tratamento','Já fez tratamento'],['Tratamentos anteriores','tratamentos','Quais'],['Tratamentos anteriores','medic_trat','Medicações usadas'],
+['Saúde e hábitos','medicacoes','Medicações em uso'],['Saúde e hábitos','acido_folico','Ácido fólico'],['Saúde e hábitos','alergias','Alergias'],['Saúde e hábitos','tabagismo','Tabagismo'],['Saúde e hábitos','alcool','Álcool'],['Saúde e hábitos','exercicio','Exercícios'],['Saúde e hábitos','familia','Família'],
+['Bem-estar','ansiedade','Ansiedade'],['Bem-estar','impacto','Impacto na vida'],['Bem-estar','encaminhamento','Pediu contato de']
+],
+templ(p,a){
+ if(g('motivo'))p.push(`Motivo: ${g('motivo').toLowerCase()}${g('tentando')?`; tentando: ${g('tentando').toLowerCase()}`:''}.`);
+ if(g('engravidou')==='Sim')p.push(`Gestações: ${[g('gestacoes'),g('abortos')&&'abortos: '+g('abortos'),g('filhos')&&'filhos: '+g('filhos')].filter(Boolean).map(cut).join('; ')||'sim'}.`);
+ if(g('fez_tratamento')==='Sim')p.push(`Tratamentos anteriores: ${cut(g('tratamentos')||'sim, sem detalhes')}.`);
+ if(g('encaminhamento')&&!/^Não/.test(g('encaminhamento')))a.push('Pediu contato de: '+g('encaminhamento'));
+}},
+masc:{pac:'o paciente',dpac:'do paciente',apac:'ao paciente',por:'pelo paciente',ficha:'parceiro (formulário masculino)',hash:'parceiro',
+intro:'Este é o formulário do parceiro: perguntas sobre a sua saúde, que ajudam no tratamento do casal.',exname:'Carlos Eduardo Lima',
+exam:{sub:'Espermograma · material: sêmen',data:'20/08/2026',rows:[['Volume','2,8 mL'],['Concentração','18 milhões/mL'],['Motilidade progressiva','28 %'],['Morfologia normal (Kruger)','3 %'],['Vitalidade','72 %'],['Leucócitos','0,4 milhão/mL']]},
+tags:()=>[g('idade'),g('motivo'),g('profissao')],
+Q:[
+{id:'nome',b:'Identificação',ask:'Para começar, qual é o seu nome completo?',set:'nome',ex:'Carlos Eduardo Lima'},
+{id:'nasc',b:'Identificação',ask:'Qual a sua data de nascimento?',ai:{nascimento:'data no formato DD/MM/AAAA'},ex:'Nasci em 4 de julho de 1986',fb:'date'},
+{id:'motivo',b:'Motivo e filhos',ask:'Qual o principal motivo da consulta?',chips:['Tratamento de infertilidade','Abortos de repetição','Infertilidade masculina','Outro motivo'],set:'motivo'},
+{id:'tf',b:'Motivo e filhos',ask:'Você tem filhos, do relacionamento atual ou de um anterior?',chips:['Sim','Não'],set:'tem_filhos'},
+{id:'fdet',b:'Motivo e filhos',when:()=>g('tem_filhos')==='Sim',ask:'Quantos filhos, com que idade, e de qual relacionamento?',ai:{filhos:'quantos, idades e se são do relacionamento atual ou de um anterior'},ex:'Tenho uma filha de 9 anos do meu primeiro casamento.'},
+{id:'saude',b:'Saúde',ask:'Você já fez alguma cirurgia, tem alguma alergia ou toma remédio todo dia?',ai:{cirurgias:'quais e quando, ou "nenhuma"',alergias:'quais, ou "nenhuma"',medicacoes:'medicações em uso, ou "nenhuma"'},ex:'Operei o joelho em 2015. Não tenho alergia e não tomo remédio.'},
+{id:'uro',b:'Saúde',ask:'Você já teve algum destes: vasectomia, varicocele, testículo fora do lugar na infância, pancada forte nos testículos ou alguma infecção sexualmente transmissível?',chips:['Nenhum desses'],ai:{urologico:'quais relatou e quando, ou "nenhum"'},ex:'Tive varicocele e operei em 2019. O resto não.'},
+{id:'esp',b:'Espermograma',ask:'Você já fez espermograma?',chips:['Sim','Não','Não lembro'],set:'espermograma'},
+{id:'edet',b:'Espermograma',when:()=>g('espermograma')==='Sim',ask:'Quantas vezes você fez, quando foi o último e o que disseram do resultado?',ai:{esperm_vezes:'quantas vezes fez',esperm_ultimo:'mês e ano do último, ou "não sabe"',esperm_resultado:'o que foi dito do resultado, ou "não sabe"'},ex:'Fiz duas vezes, a última em agosto deste ano. Disseram que a motilidade estava baixa.'},
+{id:'hab',b:'Hábitos e trabalho',ask:'Sobre hábitos: você fuma, bebe álcool, usa alguma droga ou faz exercício? Pode responder tudo de uma vez.',ai:{tabagismo:'"Não" ou quantos cigarros por dia',alcool:'"Não" ou quantas vezes por semana',drogas:'"Não" ou qual e com que frequência',exercicio:'"Não" ou tipo e vezes por semana'},ex:'Não fumo nem uso droga. Bebo cerveja no fim de semana e corro três vezes por semana.'},
+{id:'trab',b:'Hábitos e trabalho',ask:'Qual a sua profissão? No trabalho ou fora dele, você tem contato com produtos químicos ou radiação?',ai:{profissao:'profissão',exposicao:'produtos químicos ou radiação a que se expõe, ou "nenhuma"'},ex:'Sou engenheiro numa fábrica de tintas e fico perto dos solventes.'},
+{id:'peso',b:'Hábitos e trabalho',ask:'Seu peso mudou muito no último ano?',chips:['Não','Sim, aumentou','Sim, diminuiu','Prefiro não comentar'],set:'peso'},
+{id:'fam',b:'Família e bem-estar',ask:'Na sua família, alguém teve infertilidade, abortos de repetição, fibrose cística, hemofilia, síndrome de Down ou outra doença genética?',ai:{familia:'quem teve o quê, ou "nada relatado"'},ex:'Um tio meu demorou anos para ter filho. Fora isso, nada que eu saiba.'},
+{id:'ans',b:'Família e bem-estar',ask:'Você se considera uma pessoa ansiosa?',chips:SC,set:'ansiedade'},
+{id:'sono',b:'Família e bem-estar',ask:'E o sono: você tem dificuldade para dormir, ou dorme demais ou de menos?',chips:SC,set:'sono'},
+{id:'exam',b:'Exames',ask:'Você tem espermograma ou outros exames recentes? '+EXQ,exam:1},
+{id:'duv',b:'Para a consulta',ask:DUV,ai:{duvidas:'dúvidas e observações do paciente, ou "nenhuma"'},ex:'Queria saber se a varicocele pode ter atrapalhado.'}
+],
+F:[
+['Identificação','nome','Nome'],['Identificação','idade','Idade'],['Identificação','nascimento','Nascimento'],['Identificação','profissao','Profissão'],
+['Motivo e filhos','motivo','Motivo'],['Motivo e filhos','tem_filhos','Tem filhos'],['Motivo e filhos','filhos','Filhos'],
+['Saúde','cirurgias','Cirurgias'],['Saúde','alergias','Alergias'],['Saúde','medicacoes','Medicações'],['Saúde','urologico','Antecedentes urológicos'],
+['Espermograma','espermograma','Já fez'],['Espermograma','esperm_vezes','Quantas vezes'],['Espermograma','esperm_ultimo','Último'],['Espermograma','esperm_resultado','Resultado relatado'],
+['Hábitos e trabalho','tabagismo','Tabagismo'],['Hábitos e trabalho','alcool','Álcool'],['Hábitos e trabalho','drogas','Drogas'],['Hábitos e trabalho','exercicio','Exercícios'],['Hábitos e trabalho','exposicao','Exposição'],['Hábitos e trabalho','peso','Mudança de peso'],
+['Família e bem-estar','familia','Família'],['Família e bem-estar','ansiedade','Ansiedade'],['Família e bem-estar','sono','Sono']
+],
+templ(p,a){
+ if(g('motivo'))p.push(`Motivo: ${g('motivo').toLowerCase()}.`);
+ if(g('tem_filhos')==='Sim')p.push(`Filhos: ${cut(g('filhos')||'sim')}.`);else if(g('tem_filhos')==='Não')p.push('Sem filhos.');
+ if(g('urologico')&&!NONE.test(g('urologico')))p.push(`Antecedente urológico: ${cut(g('urologico'))}.`);
+ if(g('espermograma')==='Sim')p.push(`Espermograma: ${[g('esperm_vezes'),g('esperm_ultimo')&&'último '+g('esperm_ultimo'),g('esperm_resultado')].filter(Boolean).map(cut).join('; ')||'já fez'}.`);
+ else if(g('espermograma'))p.push(`Espermograma anterior: ${g('espermograma').toLowerCase()}.`);
+ if(g('exposicao')&&!NONE.test(g('exposicao')))a.push('Exposição: '+g('exposicao'));
+ if(/Muito|Extrem/.test(g('sono')||''))a.push('Sono: '+g('sono').toLowerCase());
+}}
+};
+const NONE=/^(nenhum|nenhuma|não|nada)/i;
+const SRC={voz:'falado',texto:'digitado',toque:'toque',calc:'calculado',corrigido:'corrigido'};
+const URG='Pelo que você contou, é importante falar com a clínica agora. Ligue para a clínica ou, se não conseguir, procure um pronto-socorro. Já deixei um aviso para a equipe.';
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const init=()=>({stage:'welcome',consent:false,qi:-1,msgs:[],f:{},fu:{},pend:null,exams:[],files:0,resumo:null,sentAt:null});
+let ST={form:'fem',tab:'pac',speak:false,fem:init(),masc:init()};
+let FM,Q,F,BL,QOF,S;
+let busy=false,ack=null,fresh=new Set(),dictOn=false,dictStop=false,dictBase='',dictWait=false,dictErr=false;
+const caps={sample:undefined,dict:undefined,tts:undefined,img:false,web:false,api:undefined,apiErr:'',srv:false,types:'image/*'};
+const API=(document.querySelector('meta[name="pre-consulta-api"]')?.content||'').trim().replace(/\/+$/,'');
+const HP=()=>new URLSearchParams(location.hash.slice(1));
+let KEY=HP().get('k')||'';try{if(KEY)sessionStorage.setItem('pc-k',KEY);else KEY=sessionStorage.getItem('pc-k')||''}catch{}
+const hashForm=()=>{const h=HP();return Object.keys(FORMS).find(k=>h.has(FORMS[k].hash))};
+const imgs=new Map();
+
+function useForm(k){
+ ST.form=FORMS[k]?k:'fem';FM=FORMS[ST.form];Q=FM.Q;F=FM.F;S=ST[ST.form];
+ BL=[...new Set(Q.map(q=>q.b))];
+ QOF={};Q.forEach((q,i)=>{if(q.set)QOF[q.set]=i;if(q.ai)Object.keys(q.ai).forEach(x=>QOF[x]=i)});QOF.idade=QOF.nascimento;
+}
+const rules=()=>`Você é a assistente de pré-consulta de uma clínica de reprodução humana no Brasil. Você só coleta e organiza as respostas ${FM.dpac} para o médico. Nunca dê opinião médica, diagnóstico, interpretação de exame nem orientação de tratamento. Se ${FM.pac} fizer uma pergunta médica, diga com gentileza que anotou para o médico conversar na consulta. Fale em português do Brasil, com frases curtas e acolhedoras, sem emoji.`;
+const pdate=t=>{t=String(t);let m=t.match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{2,4})/);if(m)return `${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}/${m[3].length===2?'19'+m[3]:m[3]}`;m=t.toLowerCase().match(/(\d{1,2})\s*de\s*([a-zç]+)(?:\s*de\s*(\d{4}))?/);if(m){const i=MES.indexOf(m[2]);if(i>=0)return `${m[1].padStart(2,'0')}/${String(i+1).padStart(2,'0')}${m[3]?'/'+m[3]:''}`}return t.trim()};
+const age=d=>{const m=String(d||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);if(!m)return null;const n=new Date();let a=n.getFullYear()-+m[3];if(n.getMonth()+1<+m[2]||(n.getMonth()+1===+m[2]&&n.getDate()<+m[1]))a--;return a>0&&a<90?a:null};
+const hm=d=>{const x=new Date(d);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
+const cut=s=>String(s).trim().replace(/[.;\s]+$/,'');
+const filled=()=>F.filter(([,k])=>g(k)).length;
+const past=k=>{const i=QOF[k];return i!==undefined&&(S.stage==='review'||S.stage==='done'||S.qi>i)};
+const emptyLabel=k=>{if(!past(k))return 'aguardando';const q=Q[QOF[k]];if(q.when&&!q.when())return 'não se aplica';if(q.ai&&g(Object.keys(q.ai)[0]))return 'na resposta acima';return 'não informado'};
+
+function setF(k,v,src,ia){S.f[k]={v:String(v).trim(),src,ia:!!ia};fresh.add(k)}
+function speak(t){if(ST.speak&&caps.tts)Promise.resolve(caps.tts.speak(t,{language:'pt-BR'})).catch(()=>{})}
+async function api(path,body){
+ const fd=body instanceof FormData;
+ const r=await fetch(API+'/'+path,{method:'POST',headers:fd?{'x-demo-code':KEY}:{'content-type':'application/json','x-demo-code':KEY},body:fd?body:JSON.stringify(body||{})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw{code:'api',status:r.status,erro:d.erro||''};
+ return d;
+}
+async function b64img(blob){
+ let out=blob;
+ try{const bm=await createImageBitmap(blob);const k=Math.min(1,1600/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);out=await new Promise(r=>c.toBlob(r,'image/jpeg',.88))||blob}catch{}
+ const u=new Uint8Array(await out.arrayBuffer());let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+ return{media_type:out.type||'image/jpeg',image:btoa(t)};
+}
+function capErr(e){if(e&&e.code==='api'){if(e.status===401){caps.api=null;caps.img=false;caps.apiErr='código de acesso inválido'}paintCaps();return}const c=e&&e.code;if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){caps.sample=null;caps.img=false}if(c==='images_unavailable')caps.img=false;paintCaps()}
+
+function paintCaps(){
+ const st=(v,on,off)=>v===undefined?['','verificando…']:v?['ok',on]:['off',off];
+ const w=caps.web?' (do navegador)':'';
+ const pend=caps.web?!!API&&caps.api===undefined:caps.sample===undefined;
+ const iaOff=caps.apiErr?'roteiro fixo ('+caps.apiErr+')':caps.web?'roteiro fixo (sem servidor de IA)':'roteiro fixo nesta visualização';
+ const list=[['Voz de quem responde',st(caps.dict,caps.srv?'ativa (transcrição no servidor)':'ativa'+w,'digitação nesta visualização')],['IA',pend?['','verificando…']:caps.sample||caps.api?['ok','ativa']:['off',iaOff]],['Leitura de exames',pend?['','verificando…']:caps.img?['ok','ativa']:['off','indisponível aqui']],['Voz da assistente',st(caps.tts,'disponível'+w,'indisponível aqui')]];
+ $('#caps').innerHTML=list.map(([n,[c,t]])=>`<span class="cap ${c}">${n}: <b>${t}</b></span>`).join('');
+ $('#spk').hidden=!caps.tts;
+}
+function paintProg(){
+ let lab='Boas-vindas',n='',p=0;
+ if(S.stage==='chat'&&S.qi>=0){const b=Q[S.qi].b,i=BL.indexOf(b);lab=b;n=`${i+1} de ${BL.length}`;p=i/BL.length*100}
+ if(S.stage==='review'){lab='Revisão';n='quase lá';p=96}
+ if(S.stage==='done'){lab='Enviado';n='';p=100}
+ $('#pb').textContent=lab;$('#pn').textContent=n;$('#pi').style.width=p+'%';
+}
+function bubble(m,i){
+ const via=m.w==='pac'&&m.s?`<span class="via">${esc(SRC[m.s]||m.s)}</span>`:'';
+ const u=imgs.get(ST.form+i);
+ const im=m.img?(u?`<img src="${u}" alt="Foto do exame enviada">`:'<i>[foto do exame]</i> '):'';
+ return `<div class="b ${m.w}${m.alert?' alert':''}">${im}${esc(m.t)}${via}</div>`;
+}
+function addMsg(w,t,s,x={}){const m={w,t,s,...x};S.msgs.push(m);const log=$('#log');if(log){log.insertAdjacentHTML('beforeend',bubble(m,S.msgs.length-1));log.scrollTop=log.scrollHeight}}
+function typing(on,label){const log=$('#log');if(!log)return;log.querySelector('.typing')?.remove();if(on){log.insertAdjacentHTML('beforeend',`<div class="b ia typing" aria-label="Digitando"><i></i><i></i><i></i>${label?' '+esc(label):''}</div>`);log.scrollTop=log.scrollHeight}}
+
+function render(){
+ document.body.dataset.tab=ST.tab;
+ $('#tab-pac').setAttribute('aria-selected',ST.tab==='pac');$('#tab-med').setAttribute('aria-selected',ST.tab==='med');
+ $('#f-fem').setAttribute('aria-pressed',ST.form==='fem');$('#f-masc').setAttribute('aria-pressed',ST.form==='masc');
+ $('#spk').setAttribute('aria-pressed',ST.speak);
+ const B=$('#body');
+ if(S.stage==='welcome'){
+  B.innerHTML=`<div class="pane"><h2>Olá! Vamos preparar sua primeira consulta.</h2>
+${FM.intro?`<p>${esc(FM.intro)}</p>`:''}<p>Vou fazer algumas perguntas sobre sua saúde, um assunto por vez. Você pode responder falando ou digitando, e corrigir tudo antes de enviar.</p>
+<div class="box"><b>Sou uma assistente de inteligência artificial.</b>Não dou opinião médica. Tudo o que você contar vai para o seu médico, que lê antes da consulta.</div>
+<label class="ck"><input type="checkbox" id="consent" ${S.consent?'checked':''}><span>Autorizo o uso dos meus dados de saúde para a minha avaliação médica, conforme a LGPD.</span></label>
+<button class="big" type="button" data-a="start" id="go" ${S.consent?'':'disabled'}>Começar</button>
+<div class="tiny">Demonstração · use dados fictícios</div></div>`;
+ }else if(S.stage==='chat'){
+  B.innerHTML=`<div class="log" id="log" aria-live="polite">${S.msgs.map(bubble).join('')}</div>
+<div class="cmp"><div class="chips" id="chips"></div>
+<div class="row"><textarea id="inp" rows="1" placeholder="Escreva sua resposta" aria-label="Sua resposta"></textarea>
+<button class="mic" type="button" data-a="mic" id="mic" aria-label="Responder falando" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button class="send" type="button" data-a="send" id="snd" aria-label="Enviar resposta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+<div class="hint"><span id="hn"></span><span id="hx"></span></div></div>`;
+  const log=$('#log');log.scrollTop=log.scrollHeight;paintComposer();
+ }else if(S.stage==='review'){
+  B.innerHTML=`<div class="pane"><h2>Confira suas respostas</h2><p>Toque em corrigir no que precisar mudar. Nada vai para o médico antes de você enviar.</p><div id="rv"></div>
+<button class="big" type="button" data-a="enviar">Está certo, enviar</button><div class="tiny">Você ainda pode falar com a clínica pelo WhatsApp, se preferir.</div></div>`;
+  paintReview();
+ }else{
+  B.innerHTML=`<div class="pane done"><div class="ok"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#ffb39b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+<h2>Pronto, recebemos!</h2><p>Seu médico vai ler tudo antes da consulta. Obrigada pelo tempo.</p>
+<button class="big" type="button" data-a="verficha">Ver a ficha do médico</button>${ST.form==='fem'?'<button class="big alt" type="button" data-a="form" data-f="masc">Ver o formulário do parceiro</button>':'<button class="big alt" type="button" data-a="restart">Recomeçar a demonstração</button>'}</div>`;
+ }
+ paintProg();paintFicha();
+}
+function paintComposer(){
+ const q=Q[S.qi];if(!q||!$('#chips'))return;
+ let h='';
+ if(q.exam)h=`<button class="chip fill" type="button" data-a="file">Enviar foto do exame</button><button class="chip" type="button" data-a="sampleexam">Usar exame de exemplo</button><button class="chip" type="button" data-a="skipexam">${S.files?'Seguir':'Não tenho agora'}</button>`;
+ else if(q.chips)h=q.chips.map(c=>`<button class="chip" type="button" data-a="chip" data-v="${esc(c)}">${esc(c)}</button>`).join('');
+ $('#chips').innerHTML=h;
+ const mic=$('#mic');mic.hidden=!caps.dict;
+ const typed=$('#inp').value.trim();
+ $('#hn').textContent=dictWait?'Transcrevendo sua resposta…':dictOn?(caps.srv?'Gravando… toque no microfone de novo para enviar':'Ouvindo… toque no microfone de novo para enviar'):dictErr?'Não consegui transcrever o áudio. Tente de novo ou digite.':typed&&caps.dict?'Toque na seta para enviar, ou no microfone para continuar':caps.dict?'Toque no microfone e fale':'Digite e toque na seta para enviar';
+ $('#hx').innerHTML=q.ex&&!busy&&!dictOn?'<button class="lnk" type="button" data-a="ex">Responder com exemplo</button>':'';
+ for(const el of document.querySelectorAll('#chips button,#inp,#snd'))el.disabled=busy;
+ mic.disabled=(busy&&!dictOn)||dictWait;mic.classList.toggle('on',dictOn);mic.setAttribute('aria-label',dictOn?'Parar e enviar':'Responder falando');
+}
+function paintReview(){
+ const by={};
+ for(const [gr,k,l] of F){if(k==='idade'||!g(k))continue;(by[gr]=by[gr]||[]).push([k,l])}
+ if(g('duvidas'))(by['Para a consulta']=[]).push(['duvidas','Dúvidas e observações']);
+ let h=Object.entries(by).map(([gr,rows])=>`<div class="rvg"><h3>${esc(gr)}</h3>${rows.map(([k,l])=>`<div class="rv"><div style="flex:1"><small>${esc(l)}</small><div class="val" id="rv-${k}">${esc(g(k))}</div></div><button class="lnk" type="button" data-a="fix" data-k="${k}">Corrigir</button></div>`).join('')}</div>`).join('');
+ if(S.files)h+=`<div class="rvg"><h3>Exames</h3><div class="rv"><div>${S.files} foto(s) de exame${S.exams.length?`, ${S.exams.length} resultados lidos`:''}</div></div></div>`;
+ $('#rv').innerHTML=h;
+}
+function paintFicha(){
+ const nome=g('nome'),c=filled();
+ const status=S.stage==='done'?`Enviada ${FM.por} às ${hm(S.sentAt)}`:S.stage==='welcome'?`Link enviado, aguardando ${FM.pac}`:S.stage==='review'?'Revisando as respostas':'Respondendo agora';
+ const tags=FM.tags().filter(Boolean);
+ let sum;
+ if(S.stage!=='done')sum=`<div class="sum"><h3>Resumo para a consulta</h3><p class="muted">Aparece quando ${FM.pac} tocar em enviar.</p></div>`;
+ else if(!S.resumo||S.resumo.busy)sum=`<div class="sum"><h3>Resumo para a consulta</h3><p class="muted">Organizando o resumo…</p></div>`;
+ else sum=`<div class="sum"><h3>Resumo para a consulta</h3><p>${esc(S.resumo.t)}</p>${S.resumo.a?.length?`<ul>${S.resumo.a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<div class="by">${S.resumo.ia?'Organizado pela IA a partir das respostas, sem interpretação clínica.':'Montado por modelo fixo a partir das respostas (IA desligada nesta visualização).'}</div></div>`;
+ const alert=g('alerta')?`<div class="alertbox"><b>Atenção:</b> ${esc(g('alerta'))}</div>`:'';
+ const duv=g('duvidas')&&!NONE.test(g('duvidas'))?`<div class="duv"><b>Para conversar na consulta</b><div>${esc(g('duvidas'))}</div></div>`:'';
+ const groups=[...new Set(F.map(x=>x[0]))].map(gr=>`<div class="sec"><h3>${esc(gr)}</h3>${F.filter(x=>x[0]===gr).map(([,k,l])=>{const f=S.f[k];const v=f?`${esc(f.v)}<span class="src">${esc(SRC[f.src]||f.src)}${f.ia?' · IA':''}</span>`:emptyLabel(k);return `<div class="fl${fresh.has(k)?' new':''}"><span class="k">${esc(l)}</span><span class="v${f?'':' e'}">${v}</span></div>`}).join('')}</div>`).join('');
+ const ex=`<div class="sec"><h3>Exames enviados</h3>${S.exams.length?`<table class="ex"><thead><tr><th>Exame</th><th>Resultado</th><th>Data</th></tr></thead><tbody>${S.exams.map(e=>`<tr><td>${esc(e.nome)}</td><td class="n">${esc(e.valor)} ${esc(e.unidade)}</td><td>${esc(e.data||'—')}</td></tr>`).join('')}</tbody></table>`:''}<div class="emp">${S.files?`${S.files} foto(s) anexada(s)${S.exams.length?'; valores lidos pela IA, conferir com o original':''}`:'Nenhum exame enviado ainda'}</div></div>`;
+ $('#ficha').innerHTML=`<div class="fh"><div><div class="lb">Ficha pré-consulta · ${esc(FM.ficha)}</div><h2 class="${nome?'':'wait'}">${esc(nome||'Aguardando '+FM.pac)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
+<div class="meter"><div class="n">${c}<small>/${F.length}</small></div><div class="s">itens preenchidos · ${esc(status)}</div><span class="stamp">Coletada com apoio de IA · revisar</span></div></div>
+${sum}${alert}${duv}<div class="grid">${groups}${ex}</div>`;
+ $('#tab-med').textContent=`Ficha do médico (${c})`;
+ fresh.clear();
+}
+
+function ask(i){
+ S.qi=i;
+ if(i<0){S.stage='review';ack=null;render();return}
+ const q=Q[i];addMsg('ia',q.ask);speak((ack?ack+' ':'')+q.ask);ack=null;paintComposer();paintProg();paintFicha();
+}
+const nextQ=from=>{for(let i=from+1;i<Q.length;i++){const q=Q[i];if(!q.when||q.when())return i}return -1};
+
+function buildPrompt(q,ans,fu){
+ return `${rules()}
+
+Pergunta feita ${FM.apac}: "${q.ask}"
+Resposta ${FM.dpac} (pode ser áudio transcrito, com erros): """${ans}"""
+
+Extraia da resposta estes campos da ficha médica, em português, curtos, no estilo de prontuário:
+${Object.entries(q.ai).map(([k,d])=>`- ${k}: ${d}`).join('\n')}
+Use null quando a informação não estiver na resposta. Se ${FM.pac} disser que não sabe ou não lembra, use "não sabe".
+
+Responda só com um JSON neste formato:
+{"campos":{${Object.keys(q.ai).map(k=>`"${k}": ...`).join(', ')}},"resposta":"uma frase curta confirmando o que você anotou, sem opinião médica","pergunta_extra":${fu?'null, ou uma única pergunta curta se faltar algo essencial para a ficha':'null'},"urgencia":false}
+"urgencia" só é true se ${FM.pac} relatar algo que pede atendimento imediato, como sangramento intenso, dor forte ou falta de ar.`;
+}
+
+async function answer(text,src){
+ const q=Q[S.qi];text=String(text||'').trim();
+ if(!q||busy||!text||S.stage!=='chat')return;
+ addMsg('pac',text,src);
+ const next=()=>ask(nextQ(S.qi));
+ if(q.exam){next();return}
+ if(q.set){setF(q.set,text,q.chips&&q.chips.includes(text)?'toque':src);next();return}
+ if(q.chips&&q.chips.includes(text)&&src==='toque'){setF(Object.keys(q.ai)[0],text,'toque');S.pend=null;next();return}
+ const all=S.pend&&S.pend.qid===q.id?S.pend.text+'\n'+text:text;
+ const fu=!S.fu[q.id],form=ST.form;
+ let r=null;
+ if(caps.sample||caps.api){busy=true;paintComposer();typing(true);try{r=caps.sample?await caps.sample.json(buildPrompt(q,all,fu),{modelTier:'quick'}):await api('extract',{form,question:q.ask,fields:q.ai,answer:all.slice(0,4000),followup:fu})}catch(e){capErr(e)}busy=false;typing(false)}
+ if(form!==ST.form||S.qi!==Q.indexOf(q))return;
+ if(r&&r.campos&&typeof r.campos==='object'){
+  for(const k of Object.keys(q.ai)){const v=r.campos[k];if(v!==null&&v!==undefined&&String(v).trim()&&String(v)!=='null')setF(k,v,src,true)}
+  if(r.urgencia===true){setF('alerta',`${FM.pac[0].toUpperCase()+FM.pac.slice(1)} relatou um possível sinal de urgência na conversa.`,src,true);addMsg('ia',URG,null,{alert:1});speak(URG)}
+  const t=r.resposta?String(r.resposta):'';if(t){addMsg('ia',t);ack=t}
+  if(fu&&r.pergunta_extra&&String(r.pergunta_extra).trim()&&String(r.pergunta_extra)!=='null'){S.fu[q.id]=1;S.pend={qid:q.id,text:all};const p=String(r.pergunta_extra);addMsg('ia',p);speak((ack?ack+' ':'')+p);ack=null;paintComposer();paintFicha();return}
+ }else{
+  const k=Object.keys(q.ai)[0];setF(k,q.fb==='date'?pdate(all):all,src);
+ }
+ S.pend=null;
+ if('nascimento' in q.ai){const a=age(g('nascimento'));if(a)setF('idade',a+' anos','calc')}
+ next();
+}
+
+function sampleExam(){
+ const E=FM.exam;
+ const c=document.createElement('canvas');c.width=900;c.height=1080;const x=c.getContext('2d');
+ x.fillStyle='#ffffff';x.fillRect(0,0,900,1080);
+ x.fillStyle='#16324f';x.fillRect(0,0,900,14);
+ x.fillStyle='#111';x.font='bold 34px Arial, sans-serif';x.fillText('LABORATÓRIO EXEMPLO',60,86);
+ x.fillStyle='#b3261e';x.font='bold 20px Arial, sans-serif';x.fillText('DOCUMENTO FICTÍCIO · DEMONSTRAÇÃO',60,120);
+ x.strokeStyle='#999';x.lineWidth=2;x.beginPath();x.moveTo(60,146);x.lineTo(840,146);x.stroke();
+ x.fillStyle='#222';x.font='22px Arial, sans-serif';
+ x.fillText('Paciente: '+(g('nome')||FM.exname).slice(0,40),60,192);x.fillText('Data da coleta: '+E.data,60,228);x.fillText(E.sub,60,264);
+ x.font='bold 19px Arial, sans-serif';x.fillStyle='#555';x.fillText('EXAME',60,330);x.fillText('RESULTADO',600,330);
+ x.beginPath();x.moveTo(60,346);x.lineTo(840,346);x.stroke();
+ E.rows.forEach(([n,v],i)=>{const y=400+i*72;x.fillStyle='#222';x.font='22px Arial, sans-serif';x.fillText(n,60,y);x.font='bold 22px Arial, sans-serif';x.fillText(v,600,y);x.strokeStyle='#e2e2e2';x.beginPath();x.moveTo(60,y+24);x.lineTo(840,y+24);x.stroke()});
+ x.fillStyle='#777';x.font='18px Arial, sans-serif';x.fillText('Valores de referência omitidos neste exemplo.',60,900);
+ return new Promise(r=>c.toBlob(r,'image/png'));
+}
+async function handleExam(blob,label){
+ if(!blob||busy)return;
+ const form=ST.form,idx=S.msgs.length;imgs.set(form+idx,URL.createObjectURL(blob));addMsg('pac',label,'exame',{img:1});
+ S.files++;
+ let r=null;
+ if((caps.sample||caps.api)&&caps.img){busy=true;paintComposer();typing(true,'lendo o exame');try{r=caps.api&&!caps.sample?await api('exam',{form,...await b64img(blob)}):await caps.sample.json('Esta imagem é a foto de um exame laboratorial enviado antes de uma consulta. Transcreva os resultados que aparecem, sem interpretar e sem dizer se estão normais. Responda só com JSON: {"exames":[{"nome":"nome do exame","valor":"valor como aparece","unidade":"unidade","data":"data da coleta DD/MM/AAAA ou null"}]}. Se a imagem não for um exame ou estiver ilegível, responda {"exames":[]}.',{images:[blob]})}catch(e){capErr(e)}busy=false;typing(false)}
+ if(form!==ST.form)return;
+ const list=r&&Array.isArray(r.exames)?r.exames.filter(e=>e&&e.nome):[];
+ let t;
+ if(list.length){S.exams.push(...list.map(e=>({nome:String(e.nome),valor:String(e.valor??''),unidade:String(e.unidade??''),data:e.data&&String(e.data)!=='null'?String(e.data):''})));t=`Li ${list.length} resultados nesse exame e passei para o médico. Sobre os valores, ele conversa com você na consulta.`}
+ else if((caps.sample||caps.api)&&caps.img)t='Não consegui ler essa imagem com segurança. Ela vai anexada para o médico.';
+ else t='Recebi o exame. Nesta visualização a leitura automática está desligada, então ele vai anexado para o médico.';
+ addMsg('ia',t+' Se tiver outro, pode mandar; se não, toque em Seguir.');speak(t);
+ paintComposer();paintFicha();
+}
+function templ(){
+ const p=[],a=[];
+ p.push([g('nome'),g('idade')].filter(Boolean).join(', ')+'.');
+ FM.templ(p,a);
+ if(S.exams.length)p.push(`${S.exams.length} resultados de exame lidos das fotos enviadas.`);
+ if(g('alergias')&&!NONE.test(g('alergias')))a.push('Alergias: '+g('alergias'));
+ if(g('familia')&&!NONE.test(g('familia')))a.push('Família: '+g('familia'));
+ if(/Muito|Extrem/.test(g('ansiedade')||''))a.push('Ansiedade: '+g('ansiedade').toLowerCase());
+ if(g('alerta'))a.push(g('alerta'));
+ return {t:p.join(' '),a,ia:0};
+}
+async function makeSummary(){
+ const form=ST.form,s=S;
+ s.resumo={busy:1};paintFicha();
+ const d={};for(const [,k,l] of F)if(g(k))d[l]=g(k);if(g('duvidas'))d['Dúvidas']=g('duvidas');if(S.exams.length)d['Exames']=S.exams.map(e=>`${e.nome}: ${e.valor} ${e.unidade}${e.data?' ('+e.data+')':''}`);
+ let r=null;
+ if(caps.sample||caps.api){try{r=caps.api&&!caps.sample?await api('summary',{form,data:d}):await caps.sample.json(`Você organiza a ficha de pré-consulta ${FM.dpac} para o médico de uma clínica de reprodução humana. Escreva em português, no tom de prontuário. Use só o que está nos dados; não sugira diagnóstico, exames nem conduta.\n\nDados da ficha (JSON):\n${JSON.stringify(d)}\n\nResponda só com JSON: {"resumo":"3 a 4 frases com o essencial do caso","atencao":["até 5 pontos que o médico deve ver primeiro, só fatos relatados"]}`)}catch(e){capErr(e)}}
+ if(form!==ST.form){s.resumo=null;return}
+ S.resumo=r&&r.resumo?{t:String(r.resumo),a:Array.isArray(r.atencao)?r.atencao.map(String).slice(0,6):[],ia:1}:templ();
+ paintFicha();
+}
+function stopVoice(){if(dictOn){dictStop=false;dictOn=false;dictWait=false;try{const d=caps.dict;Promise.resolve(d?.cancel?d.cancel():d?.stop?.()).catch(()=>{})}catch{}}try{caps.tts?.stop?.()}catch{}}
+function switchForm(k){
+ if(!FORMS[k])return;if(k===ST.form){render();return}
+ stopVoice();busy=false;ack=null;useForm(k);render();
+}
+
+document.addEventListener('change',e=>{
+ if(e.target.id==='consent'){S.consent=e.target.checked;$('#go').disabled=!S.consent}
+ if(e.target.id==='file'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)handleExam(f,'Foto do exame')}
+});
+document.addEventListener('keydown',e=>{if(e.target.id==='inp'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=e.target.value;e.target.value='';answer(v,'texto')}});
+document.addEventListener('input',e=>{if(e.target.id==='inp'){e.target.style.height='44px';e.target.style.height=Math.min(e.target.scrollHeight+3,120)+'px'}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+ if(a==='mic'){
+  const d=caps.dict;if(!d||dictWait)return;
+  if(!dictOn){
+   dictOn=true;dictStop=false;dictErr=false;dictBase=$('#inp').value.trim();
+   const fail=err=>{dictOn=false;const c=String(err&&(err.code||err.message)||err);if(c.includes('not_granted')){caps.dict=null;paintCaps()}paintComposer()};
+   try{Promise.resolve(d.start()).catch(fail)}catch(err){fail(err)}
+   try{caps.tts?.stop?.()}catch{}
+   paintComposer();
+  }else{dictStop=true;Promise.resolve(d.stop()).catch(()=>{})}
+  return;
+ }
+ if(a==='start'){if(!S.consent)return;S.stage='chat';S.msgs=[];render();const hi=`Oi! Eu sou a assistente de pré-consulta. Vou perguntar sobre sua saúde, um assunto por vez. ${caps.dict?'Pode responder falando no microfone ou digitando.':'Pode responder digitando ou tocando nas opções.'}`;addMsg('ia',hi);ack=hi;ask(nextQ(-1))}
+ else if(a==='send'){if(dictOn)return;const i=$('#inp');const v=i.value;i.value='';answer(v,'texto')}
+ else if(a==='chip')answer(b.dataset.v,'toque');
+ else if(a==='ex'){const q=Q[S.qi];if(q&&q.ex)answer(q.ex,'texto')}
+ else if(a==='speak'){ST.speak=!ST.speak;b.setAttribute('aria-pressed',ST.speak);if(ST.speak){const last=[...S.msgs].reverse().find(m=>m.w==='ia');speak(S.stage==='chat'&&last?last.t:'Vou ler as perguntas em voz alta.')}else try{caps.tts?.stop?.()}catch{}}
+ else if(a==='file'){const f=$('#file');f.accept=caps.types;f.click()}
+ else if(a==='sampleexam'){sampleExam().then(bl=>handleExam(bl,'Exame de exemplo'))}
+ else if(a==='skipexam'){addMsg('pac',S.files?'Seguir':'Não tenho agora','toque');ask(nextQ(S.qi))}
+ else if(a==='fix'){const k=b.dataset.k,el=$('#rv-'+k);if(!el)return;el.innerHTML=`<input id="fx-${k}" value="${esc(g(k))}" aria-label="Corrigir resposta">`;b.textContent='Salvar';b.dataset.a='save';$('#fx-'+k).focus()}
+ else if(a==='save'){const k=b.dataset.k,i=$('#fx-'+k);if(i&&i.value.trim()){setF(k,i.value,'corrigido');if(k==='nascimento'){const n=age(g('nascimento'));if(n)setF('idade',n+' anos','calc')}}paintReview();paintFicha()}
+ else if(a==='enviar'){S.stage='done';S.sentAt=Date.now();render();makeSummary()}
+ else if(a==='verficha'){if(matchMedia('(max-width:979px)').matches){ST.tab='med';render();scrollTo({top:0})}else{const f=$('#ficha');f.scrollIntoView({behavior:'smooth'});f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
+ else if(a==='tab'){ST.tab=b.dataset.t;render()}
+ else if(a==='form'){ST.tab='pac';switchForm(b.dataset.f);scrollTo({top:0})}
+ else if(a==='restart'){stopVoice();busy=false;ack=null;imgs.clear();ST.fem=init();ST.masc=init();ST.tab='pac';useForm(ST.form);render();scrollTo({top:0})}
+});
+addEventListener('hashchange',()=>{const k=hashForm();if(k&&k!==ST.form)switchForm(k)});
+
+function wireDict(d){
+ d.onPartial(({text})=>{if(dictOn){const i=$('#inp');if(i)i.value=(dictBase+' '+text).trim()}});
+ d.onFinal(({text})=>{if(dictOn){dictBase=(dictBase+' '+text).trim();const i=$('#inp');if(i)i.value=dictBase}});
+ d.onState(({state,reason})=>{
+  if(reason==='not_granted'){caps.dict=null;paintCaps()}
+  if(state==='transcribing'){dictWait=true;paintComposer();return}
+  if(state!=='idle')return;
+  dictWait=false;
+  if(reason==='error'){dictOn=false;dictStop=false;dictErr=true;paintComposer();return}
+  if(dictOn){dictOn=false;const i=$('#inp');const t=i?i.value.trim():'';if(dictStop&&t){i.value='';paintComposer();answer(t,'voz')}else paintComposer()}
+  else paintComposer();
+  dictStop=false;
+ });
+}
+function webDict(){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return null;
+ let rec=null;const cb={p(){},f(){},s(){}};
+ return{
+  onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f},
+  start(){return new Promise((res,rej)=>{
+   rec=new R();rec.lang='pt-BR';rec.interimResults=true;rec.continuous=true;let denied=false;
+   rec.onstart=()=>{cb.s({state:'listening'});res()};
+   rec.onresult=e=>{let tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)cb.f({text:r[0].transcript.trim()});else tmp+=r[0].transcript}cb.p({text:tmp.trim()})};
+   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){denied=true;rej({code:'not_granted'})}};
+   rec.onend=()=>{rec=null;cb.s({state:'idle',reason:denied?'not_granted':'stopped'})};
+   try{rec.start()}catch(err){rej(err)}
+  })},
+  stop(){return new Promise(r=>{if(!rec)return r();const old=rec.onend;rec.onend=()=>{old&&old();r()};rec.stop()})}
+ };
+}
+function serverDict(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return null;
+ const cb={p(){},f(){},s(){}};let rec=null,stream=null,chunks=[],timer=0,cancelled=false;
+ const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+ const off=()=>{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());stream=null};
+ return{
+  onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f},
+  async start(){
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+   catch(e){throw{code:e&&e.name==='NotAllowedError'?'not_granted':'mic_error'}}
+   chunks=[];cancelled=false;
+   rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+   rec.onstop=async()=>{
+    const type=((rec&&rec.mimeType)||mime||'audio/webm').split(';')[0];rec=null;off();
+    const blob=new Blob(chunks,{type});chunks=[];
+    if(cancelled||blob.size<800){cb.s({state:'idle',reason:'stopped'});return}
+    cb.s({state:'transcribing'});
+    try{const fd=new FormData();fd.append('audio',blob,'resposta.'+(type.split('/')[1]||'webm'));const r=await api('transcribe',fd);if(r.text)cb.f({text:r.text});cb.s({state:'idle',reason:'stopped'})}
+    catch(e){capErr(e);cb.s({state:'idle',reason:'error'})}
+   };
+   rec.start(1000);cb.s({state:'listening'});
+   timer=setTimeout(()=>{if(rec&&rec.state!=='inactive')rec.stop()},180000);
+  },
+  stop(){if(rec&&rec.state!=='inactive')rec.stop()},
+  cancel(){cancelled=true;if(rec&&rec.state!=='inactive')rec.stop();else off()}
+ };
+}
+function webTTS(){
+ if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)return null;
+ return{
+  speak(t){return new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';const v=speechSynthesis.getVoices().find(v=>/^pt[-_]BR/i.test(v.lang));if(v)u.voice=v;u.onend=res;u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u)})},
+  stop(){speechSynthesis.cancel()}
+ };
+}
+function loadCaps(){
+ const c=window.claude;
+ if(!c||!c.use){
+  caps.web=true;caps.sample=null;caps.tts=webTTS();
+  const web=()=>{caps.dict=webDict();if(caps.dict)wireDict(caps.dict)};
+  if(!API){caps.api=null;web();paintCaps();paintComposer();return}
+  paintCaps();
+  api('status',{}).then(s=>{
+   caps.api=s.ia?true:null;caps.img=!!s.ia;caps.types='image/jpeg,image/png,image/webp';if(!s.ia)caps.apiErr='servidor sem chave de IA';
+   const sd=s.transcricao?serverDict():null;if(sd){caps.dict=sd;caps.srv=true;wireDict(sd)}else web();
+  }).catch(e=>{caps.api=null;caps.apiErr=e&&e.status===401?'código de acesso inválido':'servidor indisponível';web()})
+   .finally(()=>{paintCaps();paintComposer()});
+  return;
+ }
+ c.use('sample').then(async s=>{caps.sample=s;if(s){try{const l=await s.limits();caps.img=!!(l&&l.images);const mt=l&&l.images&&l.images.mediaTypes;if(Array.isArray(mt)&&mt.length)caps.types=mt.join(',')}catch{}}paintCaps();paintComposer()}).catch(()=>{caps.sample=null;paintCaps()});
+ c.use('dictation').then(d=>{caps.dict=d;if(d)wireDict(d);paintCaps();paintComposer()}).catch(()=>{caps.dict=null;paintCaps()});
+ c.use('tts').then(t=>{caps.tts=t;paintCaps()}).catch(()=>{caps.tts=null;paintCaps()});
+}
+function start(data){
+ if(data&&data.fem&&data.masc)ST=Object.assign(ST,data);
+ else if(data&&data.stage)ST.fem=Object.assign(init(),data);
+ for(const k of ['fem','masc']){const s=ST[k]=Object.assign(init(),ST[k]);if(s.resumo&&s.resumo.busy)s.resumo=null}
+ const hk=hashForm();
+ useForm(hk||ST.form);
+ for(const k of ['fem','masc'])if(ST[k].stage==='done'&&!ST[k].resumo){const f=ST.form;useForm(k);S.resumo=templ();useForm(f)}
+ render();paintCaps();loadCaps();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>ST);
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
+}
+</script>
+</body>
+</html>
